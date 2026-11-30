@@ -1,0 +1,40 @@
+name: Consulta Mensual SEDACAJ Web
+
+on:
+  schedule:
+    # Se ejecuta el día 4 de cada mes a las 13:00 UTC (08:00 AM hora de Perú, UTC-5)
+    - cron: '0 13 4 * *'
+  workflow_dispatch:
+
+jobs:
+  actualizar-datos:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Instalar navegador Chromium
+        run: playwright install chromium
+
+      - name: Consultar SEDACAJ y actualizar datos
+        env:
+          SEDACAJ_INSCRIPCION: ${{ secrets.SEDACAJ_INSCRIPCION }}
+          APPS_SCRIPT_URL: ${{ secrets.APPS_SCRIPT_URL }}
+        run: python scraper.py
+
+      - name: Guardar cambios en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/consumos.json
+          git diff --staged --quiet || git commit -m "Actualizar consumo SEDACAJ $(date +'%Y-%m-%d')"
+          git push
